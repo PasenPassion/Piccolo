@@ -4,6 +4,7 @@
 
 #include "runtime/function/framework/object/object.h"
 #include "runtime/function/render/render_object.h"
+#include "editor/include/editor_undo_redo.h"
 
 #include <memory>
 
@@ -26,6 +27,9 @@ namespace Piccolo
     public:
         void initialize();
         void tick(float delta_time);
+        // Transform undo recording
+        void beginTransformRecording();
+        void endTransformRecording();
 
     public:
         size_t   updateCursorOnAxis(
@@ -33,6 +37,8 @@ namespace Piccolo
             Vector2 game_engine_window_size);
         void drawSelectedEntityAxis();
         std::weak_ptr<GObject> getSelectedGObject() const;
+        void                   undo();
+        void                   redo();
         RenderEntity* getAxisMeshByType(EditorAxisMode axis_mode);
         void onGObjectSelected(GObjectID selected_gobject_id);
         void onDeleteSelectedGObject();
@@ -73,5 +79,16 @@ namespace Piccolo
         size_t m_selected_axis{ 3 };
 
         bool   m_is_show_axis = true;
+
+        // Undo/Redo manager
+        UndoRedoManager m_undo_redo_manager;
+
+        // Transform recording state
+        bool m_is_transform_recording {false};
+        std::weak_ptr<GObject> m_transform_target;
+
+        Vector3 m_transform_start_position {Vector3::ZERO};
+        Quaternion m_transform_start_rotation {Quaternion::IDENTITY};
+        Vector3 m_transform_start_scale {Vector3::UNIT_SCALE};
     };
 }

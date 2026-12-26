@@ -54,6 +54,27 @@ namespace Piccolo
     {
         float           camera_speed  = m_camera_speed;
         std::shared_ptr editor_camera = g_editor_global_context.m_scene_manager->getEditorCamera();
+        // Switch Gizmo mode
+        auto* scene_manager = g_editor_global_context.m_scene_manager;
+
+        if (m_editor_command & (unsigned int)EditorCommand::translation_mode)
+        {
+            scene_manager->setEditorAxisMode(EditorAxisMode::TranslateMode);
+            scene_manager->drawSelectedEntityAxis();
+        }
+
+        if (m_editor_command & (unsigned int)EditorCommand::rotation_mode)
+        {
+            scene_manager->setEditorAxisMode(EditorAxisMode::RotateMode);
+            scene_manager->drawSelectedEntityAxis();
+        }
+
+        if (m_editor_command & (unsigned int)EditorCommand::scale_mode)
+        {
+            scene_manager->setEditorAxisMode(EditorAxisMode::ScaleMode);
+            scene_manager->drawSelectedEntityAxis();
+        }
+
         Quaternion      camera_rotate = editor_camera->rotation().inverse();
         Vector3         camera_relative_pos(0, 0, 0);
 
@@ -91,6 +112,27 @@ namespace Piccolo
 
     void EditorInputManager::onKeyInEditorMode(int key, int scancode, int action, int mods)
     {
+        // Undo / Redo shortcuts
+        if (action == GLFW_PRESS && (mods & GLFW_MOD_CONTROL))
+        {
+            auto* scene_manager = g_editor_global_context.m_scene_manager;
+
+            if (scene_manager != nullptr)
+            {
+                if (key == GLFW_KEY_Z)
+                {
+                    scene_manager->undo();
+                    return;
+                }
+
+                if (key == GLFW_KEY_Y)
+                {
+                    scene_manager->redo();
+                    return;
+                }
+            }
+        }
+
         if (action == GLFW_PRESS)
         {
             switch (key)
@@ -269,25 +311,51 @@ namespace Piccolo
     void EditorInputManager::onMouseButtonClicked(int key, int action)
     {
         if (!g_is_editor_mode)
+        {
             return;
-        if (m_cursor_on_axis != 3)
-            return;
+        }
 
-        std::shared_ptr<Level> current_active_level = g_runtime_global_context.m_world_manager->getCurrentActiveLevel().lock();
-        if (current_active_level == nullptr)
+        auto* scene_manager = g_editor_global_context.m_scene_manager;
+
+        // Mouse released: finish transform recording
+        if (key == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+        {
+            scene_manager->endTransformRecording();
             return;
+        }
+
+        // Only process left mouse button press below
+        if (key != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS)
+        {
+            return;
+        }
+
+        // Mouse pressed on a Gizmo axis: begin transform recording
+        if (m_cursor_on_axis != 3)
+        {
+            scene_manager->beginTransformRecording();
+            return;
+        }
+
+        // Otherwise, perform normal object picking
+        std::shared_ptr<Level> current_active_level =
+            g_runtime_global_context.m_world_manager->getCurrentActiveLevel().lock();
+
+        if (current_active_level == nullptr)
+        {
+            return;
+        }
 
         if (isCursorInRect(m_engine_window_pos, m_engine_window_size))
         {
-            if (key == GLFW_MOUSE_BUTTON_LEFT)
-            {
-                Vector2 picked_uv((m_mouse_x - m_engine_window_pos.x) / m_engine_window_size.x,
-                                  (m_mouse_y - m_engine_window_pos.y) / m_engine_window_size.y);
-                size_t  select_mesh_id = g_editor_global_context.m_scene_manager->getGuidOfPickedMesh(picked_uv);
+            Vector2 picked_uv((m_mouse_x - m_engine_window_pos.x) / m_engine_window_size.x,
+                              (m_mouse_y - m_engine_window_pos.y) / m_engine_window_size.y);
 
-                size_t gobject_id = g_editor_global_context.m_render_system->getGObjectIDByMeshID(select_mesh_id);
-                g_editor_global_context.m_scene_manager->onGObjectSelected(gobject_id);
-            }
+            size_t select_mesh_id = scene_manager->getGuidOfPickedMesh(picked_uv);
+
+            size_t gobject_id = g_editor_global_context.m_render_system->getGObjectIDByMeshID(select_mesh_id);
+
+            scene_manager->onGObjectSelected(gobject_id);
         }
     }
 

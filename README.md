@@ -1,113 +1,41 @@
-# Piccolo Engine (formerly Pilot Engine)
+# Piccolo 编辑器 · 变换撤销与重做
 
-<p align="center">
-  <a href="https://games104.boomingtech.com">
-    <img src="engine/source/editor/resource/PiccoloEngine.png" width="400" alt="Piccolo Engine logo">
-  </a>
-</p>
+基于 [BoomingTech/Piccolo](https://github.com/BoomingTech/Piccolo/tree/f5053707fed4d3f94d270a436fb0d3a8ae54e3e5) 的 GAMES104 教学引擎扩展。在场景中拖动物体，或在 `Components Details` 面板调整变换后，可以用 **Ctrl + Z** 撤销、**Ctrl + Y** 重做。一次连续拖动只占一条历史记录。
 
-**Piccolo Engine** is a tiny game engine used for the [GAMES104](https://games104.boomingtech.com) course.
+[查看相对上游的代码改动](https://github.com/PasenPassion/Piccolo/compare/f5053707fed4d3f94d270a436fb0d3a8ae54e3e5...main) · [上游说明与跨平台构建指南](README.upstream.md) · [MIT 许可证](LICENSE)
 
-## Continuous build status
+## 新增功能
 
-|    Build Type     |                                                                                      Status                                                                                      |
-| :---------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| **Build Windows** | [![Build Windows](https://github.com/BoomingTech/Piccolo/actions/workflows/build_windows.yml/badge.svg)](https://github.com/BoomingTech/Piccolo/actions/workflows/build_windows.yml) |
-|  **Build Linux**  |    [![Build Linux](https://github.com/BoomingTech/Piccolo/actions/workflows/build_linux.yml/badge.svg)](https://github.com/BoomingTech/Piccolo/actions/workflows/build_linux.yml)    |
-|  **Build macOS**  |    [![Build macOS](https://github.com/BoomingTech/Piccolo/actions/workflows/build_macos.yml/badge.svg)](https://github.com/BoomingTech/Piccolo/actions/workflows/build_macos.yml)    |
+| 编辑操作 | 历史记录的行为 |
+| --- | --- |
+| 在场景视口用 Trans、Rotate、Scale 拖动坐标轴 | 按下鼠标左键时记住起始状态，松开时保存最终状态。拖回原值不会产生新记录。 |
+| 在组件面板编辑 X、Y、Z 分量 | 将一次控件编辑合并为一步。点击轴按钮重置分量也能撤销。 |
+| 撤销后切换选中对象 | 命令仍作用于原来编辑的对象。对象已被销毁时会跳过应用。 |
+| 撤销后进行新的变换 | 清空旧的重做记录，最多保留最近 100 条撤销记录。 |
 
-## Prerequisites
+当前历史记录仅覆盖物体的位置、旋转和缩放。创建、删除物体及材质编辑不在此范围内，历史记录也不会随场景保存。
 
-To build Piccolo, you must first install the following tools.
+## 试一次连续撤销
 
-### Windows 10/11
-- Visual Studio 2019 (or more recent)
-- CMake 3.19 (or more recent)
-- Git 2.1 (or more recent)
+1. 在编辑模式下选中一个物体，用 **Trans** 拖动它，松开鼠标。
+2. 在 **Components Details** 中改变一个缩放分量，结束编辑。
+3. 按一次 **Ctrl + Z**，缩放应恢复，物体仍在移动后的位置。再按一次，物体应回到起点。
+4. 按两次 **Ctrl + Y**，依次重做移动和缩放。
 
-### macOS >= 10.15 (x86_64)
-- Xcode 12.3 (or more recent)
-- CMake 3.19 (or more recent)
-- Git 2.1 (or more recent)
+## 实现入口
 
-### Ubuntu 20.04
- - apt install the following packages
-```
-sudo apt install libxrandr-dev
-sudo apt install libxrender-dev
-sudo apt install libxinerama-dev
-sudo apt install libxcursor-dev
-sudo apt install libxi-dev
-sudo apt install libglvnd-dev
-sudo apt install libvulkan-dev
-sudo apt install cmake
-sudo apt install clang
-sudo apt install libc++-dev
-sudo apt install libglew-dev
-sudo apt install libglfw3-dev
-sudo apt install vulkan-validationlayers
-sudo apt install mesa-vulkan-drivers
-```
-- [NVIDIA driver](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/index.html#runfile) (The AMD and Intel driver is open-source, and thus is installed automatically by mesa-vulkan-drivers)
+- [命令与历史栈](engine/source/editor/source/editor_undo_redo.h) · [实现](engine/source/editor/source/editor_undo_redo.cpp)　`TransformCommand` 用弱引用关联目标，保存操作前后的位移、四元数旋转和缩放。已经在界面中生效的操作直接入栈，避免重复执行。
+- [场景管理](engine/source/editor/source/editor_scene_manager.cpp)　记录变换起止状态，撤销和重做后刷新当前选中物体的矩阵。
+- [视口输入](engine/source/editor/source/editor_input_manager.cpp) · [组件面板](engine/source/editor/source/editor_ui.cpp)　处理快捷键、坐标轴拖动、分量编辑和重置。
 
-## Build Piccolo
+## Windows 构建
 
-### Build on Windows
-You may execute the **build_windows.bat**. This batch file will generate the projects, and build the **Release** config of **Piccolo Engine** automatically. After successful build, you can find the PiccoloEditor.exe at the **bin** directory.
+安装 Visual Studio 2019 或更新版本的 C++ 开发工具、CMake 3.19 或更新版本及 Git。在仓库根目录运行 `build_windows.bat`，或执行以下命令。
 
-Or you can use the following command to generate the **Visual Studio** project firstly, then open the solution in the build directory and build it manually.
-```
+```powershell
 cmake -S . -B build
-```
-
-### Build on macOS
-
-> The following build instructions only tested on specific hardware of x86_64, and do not support M1 chips. For M1 compatible, we will release later.
-
-To compile Piccolo, you must have the most recent version of Xcode installed.
-Then run 'cmake' from the project's root directory, to generate a project of Xcode.
-
-```
-cmake -S . -B build -G "Xcode"
-```
-and you can build the project with
-```
 cmake --build build --config Release
+.\bin\PiccoloEditor.exe
 ```
 
-Or you can execute the **build_macos.sh** to build the binaries.
-
-### Build on Ubuntu 20.04
-You can execute the **build_linux.sh** to build the binaries.
-
-## Documentation
-For documentation, please refer to the Wiki section.
-
-## Extra
-
-### Vulkan Validation Layer: Validation Error
-We have noticed some developers on Windows encounted PiccoloEditor.exe could run normally but reported an exception Vulkan Validation Layer: Validation Error
-when debugging. You can solve this problem by installing Vulkan SDK (official newest version will do).
-
-### Generate Compilation Database
-
-You can build `compile_commands.json` with the following commands when `Unix Makefiles` generaters are avaliable. `compile_commands.json` is the file
-required by `clangd` language server, which is a backend for cpp lsp-mode in Emacs.
-
-For Windows:
-
-``` powershell
-cmake -DCMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -S . -B compile_db_temp -G "Unix Makefiles"
-copy compile_db_temp\compile_commands.json .
-```
-
-### Using Physics Debug Renderer
-Currently Physics Debug Renderer is only available on Windows. You can use the following command to generate the solution with the debugger project.
-
-``` powershell
-cmake -S . -B build -DENABLE_PHYSICS_DEBUG_RENDERER=ON
-```
-
-Note:
-1. Please clean the build directory before regenerating the solution. We've encountered building problems in regenerating directly with previous CMakeCache.
-2. Physics Debug Renderer will run when you start PiccoloEditor. We've synced the camera position between both scenes. But the initial camera mode in Physics Debug Renderer is wrong. Scrolling down the mouse wheel once will change the camera of Physics Debug Renderer to the correct mode.
+本分支还将 JoltPhysics 中的等待时间改为显式的 `std::chrono::microseconds(100)`，调整了 tinyobjloader 的 CMake 版本声明及项目的 clang-format 配置。原项目的构建说明、参考资料和常见问题保留在 [README.upstream.md](README.upstream.md)。

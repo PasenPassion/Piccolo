@@ -33,6 +33,9 @@ namespace Piccolo
 {
     std::vector<std::pair<std::string, bool>> g_editor_node_state_array;
     int                                       g_node_depth = -1;
+    // Inspector Transform undo recording state
+    static bool                               g_is_inspector_transform_recording         = false;
+    static bool                               g_should_end_inspector_transform_recording = false;
     void                                      DrawVecControl(const std::string& label,
                                                              Piccolo::Vector3&    values,
                                                              float              resetValue  = 0.0f,
@@ -78,6 +81,7 @@ namespace Piccolo
         m_editor_ui_creator["Transform"] = [this](const std::string& name, void* value_ptr) -> void {
             if (g_editor_node_state_array[g_node_depth].second)
             {
+                g_should_end_inspector_transform_recording = false;
                 Transform* trans_ptr = static_cast<Transform*>(value_ptr);
 
                 Vector3 degrees_val;
@@ -115,6 +119,17 @@ namespace Piccolo
                                               Math::sin(Math::degreesToRadians(degrees_val.y / 2)) *
                                               Math::cos(Math::degreesToRadians(degrees_val.z / 2));
                 trans_ptr->m_rotation.normalise();
+
+                // Finish recording after all Transform values have been updated.
+                // This is important because Rotation is converted from Euler angles
+                // to Quaternion above.
+                if (g_is_inspector_transform_recording && g_should_end_inspector_transform_recording)
+                {
+                    g_editor_global_context.m_scene_manager->endTransformRecording();
+
+                    g_is_inspector_transform_recording         = false;
+                    g_should_end_inspector_transform_recording = false;
+                }
 
                 g_editor_global_context.m_scene_manager->drawSelectedEntityAxis();
             }
@@ -1001,6 +1016,17 @@ namespace Piccolo
 
         ImGui::SameLine();
         ImGui::DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f");
+
+        if (ImGui::IsItemActivated() && !g_is_inspector_transform_recording)
+        {
+            g_editor_global_context.m_scene_manager->beginTransformRecording();
+            g_is_inspector_transform_recording = true;
+        }
+
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            g_should_end_inspector_transform_recording = true;
+        }
         ImGui::PopItemWidth();
         ImGui::SameLine();
 
@@ -1013,6 +1039,17 @@ namespace Piccolo
 
         ImGui::SameLine();
         ImGui::DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f");
+
+        if (ImGui::IsItemActivated() && !g_is_inspector_transform_recording)
+        {
+            g_editor_global_context.m_scene_manager->beginTransformRecording();
+            g_is_inspector_transform_recording = true;
+        }
+
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            g_should_end_inspector_transform_recording = true;
+        }
         ImGui::PopItemWidth();
         ImGui::SameLine();
 
@@ -1025,6 +1062,17 @@ namespace Piccolo
 
         ImGui::SameLine();
         ImGui::DragFloat("##Z", &values.z, 0.1f, 0.0f, 0.0f, "%.2f");
+
+        if (ImGui::IsItemActivated() && !g_is_inspector_transform_recording)
+        {
+            g_editor_global_context.m_scene_manager->beginTransformRecording();
+            g_is_inspector_transform_recording = true;
+        }
+
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            g_should_end_inspector_transform_recording = true;
+        }
         ImGui::PopItemWidth();
 
         ImGui::PopStyleVar();
@@ -1052,7 +1100,19 @@ namespace Piccolo
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4 {0.9f, 0.2f, 0.2f, 1.0f});
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4 {0.8f, 0.1f, 0.15f, 1.0f});
         if (ImGui::Button("X", buttonSize))
-            values.x = resetValue;
+        {
+            if (values.x != resetValue)
+            {
+                if (!g_is_inspector_transform_recording)
+                {
+                    g_editor_global_context.m_scene_manager->beginTransformRecording();
+                    g_is_inspector_transform_recording = true;
+                }
+
+                values.x                                   = resetValue;
+                g_should_end_inspector_transform_recording = true;
+            }
+        }
         ImGui::PopStyleColor(3);
 
         ImGui::SameLine();
@@ -1064,7 +1124,19 @@ namespace Piccolo
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4 {0.3f, 0.55f, 0.3f, 1.0f});
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4 {0.2f, 0.45f, 0.2f, 1.0f});
         if (ImGui::Button("Y", buttonSize))
-            values.y = resetValue;
+        {
+            if (values.y != resetValue)
+            {
+                if (!g_is_inspector_transform_recording)
+                {
+                    g_editor_global_context.m_scene_manager->beginTransformRecording();
+                    g_is_inspector_transform_recording = true;
+                }
+
+                values.y                                   = resetValue;
+                g_should_end_inspector_transform_recording = true;
+            }
+        }
         ImGui::PopStyleColor(3);
 
         ImGui::SameLine();
@@ -1076,7 +1148,19 @@ namespace Piccolo
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4 {0.2f, 0.35f, 0.9f, 1.0f});
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4 {0.1f, 0.25f, 0.8f, 1.0f});
         if (ImGui::Button("Z", buttonSize))
-            values.z = resetValue;
+        {
+            if (values.z != resetValue)
+            {
+                if (!g_is_inspector_transform_recording)
+                {
+                    g_editor_global_context.m_scene_manager->beginTransformRecording();
+                    g_is_inspector_transform_recording = true;
+                }
+
+                values.z                                   = resetValue;
+                g_should_end_inspector_transform_recording = true;
+            }
+        }
         ImGui::PopStyleColor(3);
 
         ImGui::SameLine();
