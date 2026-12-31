@@ -24,7 +24,7 @@
 
 ## 实现入口
 
-- [命令与历史栈](engine/source/editor/source/editor_undo_redo.h) · [实现](engine/source/editor/source/editor_undo_redo.cpp)　`TransformCommand` 用弱引用关联目标，保存操作前后的位移、四元数旋转和缩放。已经在界面中生效的操作直接入栈，避免重复执行。
+- [命令与历史栈](engine/source/editor/include/editor_undo_redo.h) · [实现](engine/source/editor/source/editor_undo_redo.cpp)　`TransformCommand` 用弱引用关联目标，保存操作前后的位移、四元数旋转和缩放。已经在界面中生效的操作直接入栈，避免重复执行。
 - [场景管理](engine/source/editor/source/editor_scene_manager.cpp)　记录变换起止状态，撤销和重做后刷新当前选中物体的矩阵。
 - [视口输入](engine/source/editor/source/editor_input_manager.cpp) · [组件面板](engine/source/editor/source/editor_ui.cpp)　处理快捷键、坐标轴拖动、分量编辑和重置。
 
